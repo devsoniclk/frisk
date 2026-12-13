@@ -5,7 +5,7 @@ Pre-flight payment risk screening for AI agents.
 Before your agent pays an address, frisk checks it: OFAC sanctions list, community scam databases, on-chain heuristics (address age, mixer interaction, dust patterns). You get back a verdict — `clear`, `review`, or `block` — before any money moves.
 
 ```bash
-npm install
+npm install github:devsoniclk/frisk
 ```
 
 ```typescript
