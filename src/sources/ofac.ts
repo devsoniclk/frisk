@@ -15,22 +15,32 @@ export class OFACSource implements DataSource {
   private ethAddresses = new Set<string>();
   private solAddresses = new Set<string>();
   private entries: OFACEntry[] = [];
+  private loaded = false;
+  private readonly dataDir: string;
 
-  constructor() {
+  constructor(dataDir: string = join(__dirname, '../../data')) {
+    this.dataDir = dataDir;
     this.loadBundled();
   }
 
   private loadBundled(): void {
     try {
-      const dataDir = join(__dirname, '../../data');
+      const dataDir = this.dataDir;
       const ethData: OFACEntry[] = JSON.parse(readFileSync(join(dataDir, 'ofac-eth.json'), 'utf-8'));
       const solData: OFACEntry[] = JSON.parse(readFileSync(join(dataDir, 'ofac-sol.json'), 'utf-8'));
       this.entries = [...ethData, ...solData];
       this.ethAddresses = parseOFACList(ethData);
       this.solAddresses = parseOFACList(solData);
+      this.loaded = true;
     } catch {
-      // Data files may not exist yet
+      // Keep any list loaded earlier. Callers check isLoaded() so a missing
+      // list never reads as "screened and clean".
     }
+  }
+
+  /** True once the bundled lists have been read at least once. */
+  isLoaded(): boolean {
+    return this.loaded;
   }
 
   isMatch(address: string, chain: Chain): boolean {

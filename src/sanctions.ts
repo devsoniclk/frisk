@@ -6,9 +6,10 @@ export class SanctionsScreener {
   private ofac: OFACSource;
   private community: CommunitySource;
 
-  constructor() {
-    this.ofac = new OFACSource();
-    this.community = new CommunitySource();
+  /** @param dataDir Folder holding the bundled lists. Defaults to the package's `data` folder. */
+  constructor(dataDir?: string) {
+    this.ofac = new OFACSource(dataDir);
+    this.community = new CommunitySource(dataDir);
   }
 
   async check(address: string, chain: Chain): Promise<SanctionsResult> {
@@ -33,6 +34,19 @@ export class SanctionsScreener {
         hit: true,
         list: 'Community',
         reason: `Category: ${match?.category ?? 'unknown'} (source: ${match?.source ?? 'unknown'})`,
+      };
+    }
+
+    // A list that could not be read is not a clean result.
+    const missing = [
+      ...(this.ofac.isLoaded() ? [] : ['OFAC SDN']),
+      ...(this.community.isLoaded() ? [] : ['Community']),
+    ];
+    if (missing.length > 0) {
+      return {
+        screened: false,
+        hit: false,
+        reason: `Could not load sanctions list: ${missing.join(', ')}`,
       };
     }
 

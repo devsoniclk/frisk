@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { VerdictEngine } from '../src/verdict.js';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 describe('VerdictEngine', () => {
   const engine = new VerdictEngine();
@@ -40,5 +43,17 @@ describe('VerdictEngine', () => {
     });
     expect(verdict.reasons.length).toBeGreaterThan(0);
     expect(verdict.reasons[0]).toContain('Sanctions hit');
+  });
+
+  it('never returns clear when the sanctions lists are missing', async () => {
+    const empty = mkdtempSync(join(tmpdir(), 'frisk-'));
+    const blind = new VerdictEngine({ dataDir: empty, blockThreshold: 100, reviewThreshold: 100 });
+    const verdict = await blind.check({
+      to: '0x8589427373D6D84E98730D7795D8f6f8731FDA16',
+      chain: 'ethereum',
+    });
+    expect(verdict.decision).toBe('review');
+    expect(verdict.sanctionsHit).toBe(false);
+    expect(verdict.reasons[0]).toContain('Sanctions screening incomplete');
   });
 });

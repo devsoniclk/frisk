@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { SanctionsScreener } from '../src/sanctions.js';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 describe('SanctionsScreener', () => {
   const screener = new SanctionsScreener();
@@ -35,5 +38,15 @@ describe('SanctionsScreener', () => {
     const stats = screener.getStats();
     expect(stats.ofacCount).toBeGreaterThan(0);
     expect(stats.communityCount).toBeGreaterThan(0);
+  });
+
+  it('reports not screened when the lists cannot be loaded', async () => {
+    const empty = mkdtempSync(join(tmpdir(), 'frisk-'));
+    const missing = new SanctionsScreener(empty);
+    const result = await missing.check('0x8589427373D6D84E98730D7795D8f6f8731FDA16', 'ethereum');
+    expect(result.screened).toBe(false);
+    expect(result.hit).toBe(false);
+    expect(result.reason).toContain('OFAC SDN');
+    expect(result.reason).toContain('Community');
   });
 });

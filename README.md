@@ -2,7 +2,7 @@
 
 Pre-flight payment risk screening for AI agents.
 
-Before your agent pays an address, frisk checks it: OFAC sanctions list, community scam databases, on-chain heuristics (address age, mixer interaction, dust patterns). You get back a verdict — `clear`, `review`, or `block` — before any money moves.
+Before your agent pays an address, frisk checks it: OFAC sanctions list, community scam databases, wallet-risk heuristics (address age, mixer interaction, dust patterns). You get back a verdict — `clear`, `review`, or `block` — before any money moves.
 
 ```bash
 npm install github:devsoniclk/frisk
@@ -51,7 +51,9 @@ const engine = new VerdictEngine({ blockThreshold: 80, reviewThreshold: 50 });
 
 **Sanctions.** Bundled OFAC SDN sample (Tornado Cash, Lazarus Group, etc.) plus community-reported addresses. Not a live feed — run `frisk sync` to refresh.
 
-**Wallet risk.** Five on-chain heuristics: address age, known mixer interaction, dust transaction patterns, tx frequency anomalies, scam history flags. Scored 0–100. No paid API required.
+**Wallet risk.** Five heuristics: address age, known mixer interaction, dust transaction patterns, tx frequency anomalies, scam history flags. Scored 0–100. No paid API required. In this release only the known-mixer check uses real data (a fixed list of Tornado Cash contracts); the other checks are placeholders worked out from the address string itself, not from on-chain history, so treat the score as a demo until they are wired to an RPC or indexer.
+
+If the bundled sanctions lists cannot be read, `check` reports `screened: false` and the verdict is at least `review`, never `clear`.
 
 **Fund flow tracing.** Multi-hop tracing from known-illicit sources is planned for v2 — requires an archive node. Not in the current release.
 
