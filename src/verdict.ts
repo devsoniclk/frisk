@@ -5,6 +5,8 @@ import { WalletRiskScorer } from './risk.js';
 export interface VerdictConfig {
   blockThreshold: number;
   reviewThreshold: number;
+  /** Folder holding the bundled sanctions lists. Defaults to the package's `data` folder. */
+  dataDir?: string;
 }
 
 const DEFAULT_CONFIG: VerdictConfig = {
@@ -25,9 +27,9 @@ export class VerdictEngine {
   private config: VerdictConfig;
 
   constructor(config?: Partial<VerdictConfig>) {
-    this.sanctions = new SanctionsScreener();
-    this.riskScorer = new WalletRiskScorer();
     this.config = { ...DEFAULT_CONFIG, ...config };
+    this.sanctions = new SanctionsScreener(this.config.dataDir);
+    this.riskScorer = new WalletRiskScorer();
   }
 
   async check({ to, chain }: CheckParams): Promise<Verdict> {
@@ -59,6 +61,12 @@ export class VerdictEngine {
     } else if (riskResult.score > this.config.reviewThreshold) {
       decision = 'review';
       reasons.unshift(`Risk score ${riskResult.score} exceeds review threshold ${this.config.reviewThreshold}`);
+    }
+
+    // Fail closed: without the sanctions lists the address cannot be called clear.
+    if (!sanctionsResult.screened) {
+      if (decision === 'clear') decision = 'review';
+      reasons.unshift(`Sanctions screening incomplete: ${sanctionsResult.reason ?? 'lists unavailable'}`);
     }
 
     return {

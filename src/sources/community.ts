@@ -10,22 +10,32 @@ const __dirname = dirname(__filename);
 export class CommunitySource implements DataSource {
   private entries: CommunityEntry[] = [];
   private addressMap = new Map<string, CommunityEntry>();
+  private loaded = false;
+  private readonly dataDir: string;
 
-  constructor() {
+  constructor(dataDir: string = join(__dirname, '../../data')) {
+    this.dataDir = dataDir;
     this.loadBundled();
   }
 
   private loadBundled(): void {
     try {
-      const dataDir = join(__dirname, '../../data');
-      this.entries = JSON.parse(readFileSync(join(dataDir, 'community-scams.json'), 'utf-8'));
-      this.addressMap.clear();
-      for (const entry of this.entries) {
-        this.addressMap.set(entry.address.toLowerCase(), entry);
+      const entries: CommunityEntry[] = JSON.parse(readFileSync(join(this.dataDir, 'community-scams.json'), 'utf-8'));
+      const addressMap = new Map<string, CommunityEntry>();
+      for (const entry of entries) {
+        addressMap.set(entry.address.toLowerCase(), entry);
       }
+      this.entries = entries;
+      this.addressMap = addressMap;
+      this.loaded = true;
     } catch {
-      // Data files may not exist yet
+      // Keep any list loaded earlier. Callers check isLoaded().
     }
+  }
+
+  /** True once the bundled list has been read at least once. */
+  isLoaded(): boolean {
+    return this.loaded;
   }
 
   isMatch(address: string, chain: Chain): boolean {
