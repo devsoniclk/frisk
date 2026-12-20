@@ -89,3 +89,9 @@ OFAC SDN and community scam DB are bundled. Add your own by implementing the `Da
 ## License
 
 MIT
+
+## Tests
+
+```bash
+npm test
+```
