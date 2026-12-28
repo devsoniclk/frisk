@@ -36,6 +36,21 @@ describe('VerdictEngine', () => {
     expect(verdict.riskScore).toBeGreaterThanOrEqual(0);
   });
 
+  it.each([
+    { blockThreshold: Number.NaN },
+    { reviewThreshold: Number.POSITIVE_INFINITY },
+    { blockThreshold: 101 },
+    { reviewThreshold: -1 },
+    { blockThreshold: 30, reviewThreshold: 40 },
+  ])('rejects invalid threshold configuration: %j', (config) => {
+    expect(() => new VerdictEngine(config)).toThrow(RangeError);
+  });
+
+  it('accepts equal thresholds at the ends of the score range', () => {
+    expect(() => new VerdictEngine({ blockThreshold: 0, reviewThreshold: 0 })).not.toThrow();
+    expect(() => new VerdictEngine({ blockThreshold: 100, reviewThreshold: 100 })).not.toThrow();
+  });
+
   it('includes reasons in verdict', async () => {
     const verdict = await engine.check({
       to: '0x8589427373D6D84E98730D7795D8f6f8731FDA16',

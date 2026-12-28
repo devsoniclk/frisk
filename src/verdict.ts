@@ -28,6 +28,16 @@ export class VerdictEngine {
 
   constructor(config?: Partial<VerdictConfig>) {
     this.config = { ...DEFAULT_CONFIG, ...config };
+    const { blockThreshold, reviewThreshold } = this.config;
+    if (
+      !Number.isFinite(blockThreshold) ||
+      !Number.isFinite(reviewThreshold) ||
+      reviewThreshold < 0 ||
+      blockThreshold > 100 ||
+      reviewThreshold > blockThreshold
+    ) {
+      throw new RangeError('Thresholds must satisfy 0 <= reviewThreshold <= blockThreshold <= 100');
+    }
     this.sanctions = new SanctionsScreener(this.config.dataDir);
     this.riskScorer = new WalletRiskScorer();
   }
