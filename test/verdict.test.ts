@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { VerdictEngine } from '../src/verdict.js';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -58,6 +58,31 @@ describe('VerdictEngine', () => {
     });
     expect(verdict.reasons.length).toBeGreaterThan(0);
     expect(verdict.reasons[0]).toContain('Sanctions hit');
+  });
+
+  it('blocks a listed address even when another screening source is unavailable', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'frisk-partial-'));
+    const listed = '0x1234567890123456789012345678901234567890';
+    try {
+      writeFileSync(join(dir, 'ofac-eth.json'), JSON.stringify([
+        { address: listed, name: 'Synthetic fixture', added: '2020-01-01', reason: 'Synthetic hit' },
+      ]));
+      writeFileSync(join(dir, 'ofac-sol.json'), '[]');
+      // Deliberately omit the community list.
+      const partial = new VerdictEngine({ dataDir: dir, blockThreshold: 100, reviewThreshold: 100 });
+      const hit = await partial.check({ to: listed, chain: 'ethereum' });
+      expect(hit.decision).toBe('block');
+      expect(hit.sanctionsHit).toBe(true);
+      const miss = await partial.check({
+        to: '0x1111111111111111111111111111111111111111',
+        chain: 'ethereum',
+      });
+      expect(miss.decision).toBe('review');
+      expect(miss.sanctionsHit).toBe(false);
+      expect(miss.reasons[0]).toContain('Community');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('never returns clear when the sanctions lists are missing', async () => {
