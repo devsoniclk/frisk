@@ -11,7 +11,7 @@ export class VerdictCache {
   get(address: string): Verdict | null {
     const entry = this.cache.get(address.toLowerCase());
     if (!entry) return null;
-    if (Date.now() > entry.expiresAt) {
+    if (Date.now() >= entry.expiresAt) {
       this.cache.delete(address.toLowerCase());
       return null;
     }
@@ -19,6 +19,9 @@ export class VerdictCache {
   }
 
   set(address: string, verdict: Verdict, ttlMs: number = 3600_000): void {
+    if (!Number.isFinite(ttlMs) || ttlMs < 0) {
+      throw new RangeError('Cache TTL must be a finite, non-negative duration');
+    }
     this.cache.set(address.toLowerCase(), {
       verdict,
       expiresAt: Date.now() + ttlMs,
@@ -33,7 +36,7 @@ export class VerdictCache {
     const now = Date.now();
     let removed = 0;
     for (const [key, entry] of this.cache) {
-      if (now > entry.expiresAt) {
+      if (now >= entry.expiresAt) {
         this.cache.delete(key);
         removed++;
       }
