@@ -25,6 +25,22 @@ describe('VerdictCache', () => {
     expect(cache.size()).toBe(0);
   });
 
+  it('isolates the cached verdict from mutations of the input and returned value', () => {
+    const cache = new VerdictCache();
+    const blocked: Verdict = { decision: 'block', reasons: ['synthetic hit'], riskScore: 90, sanctionsHit: true };
+    cache.set(address, blocked);
+    blocked.decision = 'clear';
+    blocked.reasons.length = 0;
+    const first = cache.get(address)!;
+    expect(first.decision).toBe('block');
+    expect(first.reasons).toEqual(['synthetic hit']);
+    first.decision = 'clear';
+    first.reasons.push('untrusted');
+    expect(cache.get(address)).toEqual({
+      decision: 'block', reasons: ['synthetic hit'], riskScore: 90, sanctionsHit: true,
+    });
+  });
+
   it('removes expired entries at the deadline without removing fresh ones', () => {
     vi.useFakeTimers();
     const cache = new VerdictCache();

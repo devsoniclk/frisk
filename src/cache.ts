@@ -15,7 +15,7 @@ export class VerdictCache {
       this.cache.delete(address.toLowerCase());
       return null;
     }
-    return entry.verdict;
+    return { ...entry.verdict, reasons: [...entry.verdict.reasons] };
   }
 
   set(address: string, verdict: Verdict, ttlMs: number = 3600_000): void {
@@ -23,7 +23,7 @@ export class VerdictCache {
       throw new RangeError('Cache TTL must be a finite, non-negative duration');
     }
     this.cache.set(address.toLowerCase(), {
-      verdict,
+      verdict: { ...verdict, reasons: [...verdict.reasons] },
       expiresAt: Date.now() + ttlMs,
     });
   }
