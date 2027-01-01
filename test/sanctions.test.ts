@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { SanctionsScreener } from '../src/sanctions.js';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -32,6 +32,38 @@ describe('SanctionsScreener', () => {
     const result = await screener.check('0x0000000000000000000000000000000000000001', 'ethereum');
     expect(result.screened).toBe(true);
     expect(result.hit).toBe(false);
+  });
+
+  it('retains community reports for the same address on different chains', async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'frisk-'));
+    const address = '0x1111111111111111111111111111111111111111';
+    const reports = [
+      { address, chain: 'ethereum', category: 'phishing', source: 'first', added_date: '2024-01-01' },
+      { address: address.toUpperCase(), chain: 'base', category: 'scam', source: 'second', added_date: '2024-01-02' },
+    ];
+    try {
+      writeFileSync(join(dataDir, 'ofac-eth.json'), '[]');
+      writeFileSync(join(dataDir, 'ofac-sol.json'), '[]');
+      writeFileSync(join(dataDir, 'community-scams.json'), JSON.stringify(reports));
+      const custom = new SanctionsScreener(dataDir);
+      const ethereum = await custom.check(address, 'ethereum');
+      const base = await custom.check(address, 'base');
+      expect(ethereum.hit).toBe(true);
+      expect(ethereum.reason).toContain('first');
+      expect(base.hit).toBe(true);
+      expect(base.reason).toContain('second');
+      expect((await custom.check(address, 'polygon')).hit).toBe(false);
+
+      writeFileSync(join(dataDir, 'community-scams.json'), JSON.stringify([
+        ...reports,
+        { address, chain: 'all', category: 'fraud', source: 'fallback', added_date: '2024-01-03' },
+      ]));
+      custom.refresh();
+      expect((await custom.check(address, 'ethereum')).reason).toContain('first');
+      expect((await custom.check(address, 'polygon')).reason).toContain('fallback');
+    } finally {
+      rmSync(dataDir, { recursive: true, force: true });
+    }
   });
 
   it('returns stats', () => {

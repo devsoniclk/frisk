@@ -9,7 +9,7 @@ const __dirname = dirname(__filename);
 
 export class CommunitySource implements DataSource {
   private entries: CommunityEntry[] = [];
-  private addressMap = new Map<string, CommunityEntry>();
+  private addressMap = new Map<string, CommunityEntry[]>();
   private loaded = false;
   private readonly dataDir: string;
 
@@ -21,9 +21,12 @@ export class CommunitySource implements DataSource {
   private loadBundled(): void {
     try {
       const entries: CommunityEntry[] = JSON.parse(readFileSync(join(this.dataDir, 'community-scams.json'), 'utf-8'));
-      const addressMap = new Map<string, CommunityEntry>();
+      const addressMap = new Map<string, CommunityEntry[]>();
       for (const entry of entries) {
-        addressMap.set(entry.address.toLowerCase(), entry);
+        const key = entry.address.toLowerCase();
+        const reports = addressMap.get(key) ?? [];
+        reports.push(entry);
+        addressMap.set(key, reports);
       }
       this.entries = entries;
       this.addressMap = addressMap;
@@ -39,14 +42,21 @@ export class CommunitySource implements DataSource {
   }
 
   isMatch(address: string, chain: Chain): boolean {
-    const entry = this.addressMap.get(address.toLowerCase());
-    if (!entry) return false;
-    // Match if chain matches or entry is chain-agnostic
-    return entry.chain === chain || entry.chain === 'all';
+    return this.getMatch(address, chain) !== undefined;
   }
 
-  getMatch(address: string): CommunityEntry | undefined {
-    return this.addressMap.get(address.toLowerCase());
+  getMatch(address: string, chain?: Chain): CommunityEntry | undefined {
+    const reports = this.addressMap.get(address.toLowerCase());
+    if (!reports) return undefined;
+    if (chain === undefined) return reports[reports.length - 1];
+    // Prefer the latest chain-specific report over a chain-agnostic report.
+    let fallback: CommunityEntry | undefined;
+    for (let i = reports.length - 1; i >= 0; i--) {
+      const entry = reports[i];
+      if (entry.chain === chain) return entry;
+      if (!fallback && entry.chain === 'all') fallback = entry;
+    }
+    return fallback;
   }
 
   refresh(): void {

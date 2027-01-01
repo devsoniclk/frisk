@@ -28,7 +28,7 @@ export class SanctionsScreener {
 
     // Check community scam database
     if (this.community.isMatch(normalized, chain)) {
-      const match = this.community.getMatch(normalized);
+      const match = this.community.getMatch(normalized, chain);
       return {
         screened: true,
         hit: true,
