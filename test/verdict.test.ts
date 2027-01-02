@@ -7,6 +7,16 @@ import { join } from 'node:path';
 describe('VerdictEngine', () => {
   const engine = new VerdictEngine();
 
+  it.each(['', '0x1234', '0x' + 'g'.repeat(40), '0x' + '1'.repeat(40) + '\n'])('rejects malformed EVM recipients: %s', async (to) => {
+    await expect(engine.check({ to, chain: 'ethereum' })).rejects.toThrow(TypeError);
+  });
+
+  it('rejects unsupported runtime chain values before screening', async () => {
+    await expect(engine.check({
+      to: '0x' + '1'.repeat(40), chain: 'unknown' as never,
+    })).rejects.toThrow(TypeError);
+  });
+
   it('blocks sanctioned address', async () => {
     const verdict = await engine.check({
       to: '0x8589427373D6D84E98730D7795D8f6f8731FDA16',

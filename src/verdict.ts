@@ -9,6 +9,8 @@ export interface VerdictConfig {
   dataDir?: string;
 }
 
+const SUPPORTED_CHAINS = new Set<Chain>(['ethereum', 'base', 'arbitrum', 'optimism', 'polygon', 'solana']);
+
 const DEFAULT_CONFIG: VerdictConfig = {
   blockThreshold: 70,
   reviewThreshold: 40,
@@ -43,6 +45,16 @@ export class VerdictEngine {
   }
 
   async check({ to, chain }: CheckParams): Promise<Verdict> {
+    if (!SUPPORTED_CHAINS.has(chain)) {
+      throw new TypeError('Unsupported screening chain');
+    }
+    if (
+      typeof to !== 'string' || to.length === 0 ||
+      (chain !== 'solana' && (to.length !== 42 || !/^0x[0-9a-fA-F]{40}$/.test(to)))
+    ) {
+      throw new TypeError('Invalid recipient address');
+    }
+
     const reasons: string[] = [];
     let sanctionsHit = false;
 
